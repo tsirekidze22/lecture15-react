@@ -1,22 +1,26 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import axios from "axios";
+import PostForm from "./components/PostForm";
+import PostsList from "./components/PostsList";
+import EditPostModal from "./components/EditPostModal";
 
 function App() {
   const [posts, setPosts] = useState([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [editingPost, setEditingPost] = useState(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [editingBody, setEditingBody] = useState("");
+
   const [isLoading, setIsLoading] = useState(true);
-
-  // const response = await fetch(url);
-  // const data = await response.json();
-
-  // const response = await axios.get(url);
 
   useEffect(() => {
     const fetchPosts = async () => {
       try {
-        const { data } = await axios.get("https://jsonplaceholder.typicode.com/posts");
+        const { data } = await axios.get(
+          "https://jsonplaceholder.typicode.com/posts",
+        );
         console.log(data);
         setPosts(data);
         setIsLoading(false);
@@ -37,7 +41,7 @@ function App() {
           title,
           body,
           userId: 1,
-        }
+        },
       );
       setPosts((prevPosts) => [response.data, ...prevPosts]);
       setTitle("");
@@ -56,30 +60,80 @@ function App() {
     }
   };
 
+  const handleEditPost = (post) => {
+    setEditingPost(post);
+    setEditingTitle(post.title);
+    setEditingBody(post.body);
+  };
+
+  const savePost = async () => {
+    const payload = {};
+
+    if (editingTitle.trim() !== editingPost.title) {
+      payload.title = editingTitle;
+    }
+    if (editingBody.trim() !== editingPost.body) {
+      payload.body = editingBody;
+    }
+    console.log(payload);
+    try {
+      const response = await axios.patch(
+        `https://jsonplaceholder.typicode.com/posts/${editingPost.id}`,
+        payload,
+      );
+      console.log(response);
+      setPosts((prevPosts) =>
+        prevPosts.map((post) =>
+          post.id === editingPost.id ? response.data : post,
+        ),
+      );
+
+      closeModal();
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  // const putPost = async () => {
+  //   if (editingBody.trim() === "") {
+  //     alert("Fill body field");
+  //     return;
+  //   }
+  //   try {
+  //     const response = await axios.put(
+  //       `https://jsonplaceholder.typicode.com/posts/${editingPost.id}`,
+  //       {
+  //         title: editingTitle,
+  //       },
+  //     );
+
+  //     setPosts((prevPosts) =>
+  //       prevPosts.map((post) =>
+  //         post.id === editingPost.id ? response.data : post,
+  //       ),
+  //     );
+
+  //     closeModal();
+  //   } catch (error) {
+  //     console.log(error);
+  //   }
+  // };
+
+  const closeModal = () => {
+    setEditingPost(null);
+    setEditingTitle("");
+    setEditingBody("");
+  };
+
   return (
     <>
-      <form onSubmit={createPost} className="flex flex-col w-[300px]">
-        <input
-          type="text"
-          value={title}
-          placeholder="Title"
-          className="border rounded-md p-2 w-full"
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <textarea
-          type="text"
-          value={body}
-          placeholder="Body"
-          className="border rounded-md p-2 w-full mt-2 mb-4"
-          onChange={(e) => setBody(e.target.value)}
-        />
-        <button
-          className="border cursor-pointer rounded-md p-2 w-full bg-green-400"
-          type="submit"
-        >
-          Send
-        </button>
-      </form>
+      <PostForm
+        handleCreatePost={createPost}
+        title={title}
+        setTitle={setTitle}
+        body={body}
+        setBody={setBody}
+      />
       {isLoading ? (
         <img
           src={"/assets/loading.gif"}
@@ -88,23 +142,19 @@ function App() {
           height={50}
         />
       ) : (
-        <ul className="flex flex-wrap gap-3 m-5">
-          {posts.map((item) => (
-            <li
-              key={item.id}
-              className="border p-3 rounded-sm shadow-lg w-[250px]"
-            >
-              <h2 className="text-lg text-blue-400 mb-4">{item.title}</h2>
-              <p>{item.body}</p>
-              <button
-                className="border cursor-pointer rounded-md p-2 bg-red-800"
-                onClick={() => deletePost(item.id)}
-              >
-                Delete
-              </button>
-            </li>
-          ))}
-        </ul>
+        <PostsList {...{ posts, handleEditPost, deletePost }} />
+      )}
+      {editingPost && (
+        <EditPostModal
+          {...{
+            editingTitle,
+            setEditingTitle,
+            editingBody,
+            setEditingBody,
+            savePost,
+            closeModal,
+          }}
+        />
       )}
     </>
   );
